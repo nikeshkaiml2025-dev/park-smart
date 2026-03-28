@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ParkSmart – Intelligent Parking System</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --bg:#0a0c0f; --surface:#111418; --surface2:#181c22; --border:#232830;
+    --green:#00e5a0; --green-dim:rgba(0,229,160,0.12);
+    --red:#ff4d6d; --red-dim:rgba(255,77,109,0.12);
+    --amber:#ffb347; --amber-dim:rgba(255,179,71,0.12);
+    --blue:#4da6ff; --blue-dim:rgba(77,166,255,0.12);
+    --text:#e8edf3; --text-muted:#6b7585; --text-dim:#3d4655;
+    --accent2:#7c6dfa;
+    --font-display:'Syne',sans-serif; --font-mono:'DM Mono',monospace;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:var(--font-display);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+  body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");pointer-events:none;z-index:999;opacity:.4;}
+
+  /* PAGES */
+  .page{display:none;min-height:100vh;animation:fadeIn 0.4s ease;}
+  .page.active{display:flex;flex-direction:column;}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+
+  /* LOGIN */
+  #page-login{justify-content:center;align-items:center;background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(0,229,160,0.07) 0%,transparent 70%),var(--bg);padding:20px;}
+  .login-card{width:100%;max-width:420px;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:48px 40px;position:relative;overflow:hidden;}
+  .login-card::before{content:'';position:absolute;top:-1px;left:20%;right:20%;height:2px;background:linear-gradient(90deg,transparent,var(--green),transparent);}
+  .login-logo{display:flex;align-items:center;gap:12px;margin-bottom:36px;}
+  .login-logo-icon{width:42px;height:42px;background:var(--green-dim);border:1px solid rgba(0,229,160,0.3);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;}
+  .login-logo-text{font-size:20px;font-weight:800;letter-spacing:-0.5px;}
+  .login-logo-text span{color:var(--green);}
+  .login-tagline{font-family:var(--font-mono);font-size:11px;color:var(--text-muted);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:32px;}
+  .login-card h1{font-size:28px;font-weight:800;margin-bottom:8px;}
+  .login-card p{color:var(--text-muted);font-size:14px;margin-bottom:32px;font-family:var(--font-mono);}
+  .input-group{margin-bottom:20px;}
+  .input-group label{display:block;font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-muted);margin-bottom:8px;font-family:var(--font-mono);}
+  .input-group input{width:100%;padding:14px 16px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--text);font-family:var(--font-mono);font-size:14px;outline:none;transition:border-color 0.2s,box-shadow 0.2s;}
+  .input-group input:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(0,229,160,0.1);}
+  .input-group input::placeholder{color:var(--text-dim);}
+  .btn-primary{width:100%;padding:16px;margin-top:8px;background:var(--green);color:#000;border:none;border-radius:10px;font-family:var(--font-display);font-size:15px;font-weight:800;letter-spacing:0.5px;cursor:pointer;transition:all 0.2s;text-transform:uppercase;}
+  .btn-primary:hover{background:#00ffb3;transform:translateY(-1px);box-shadow:0 8px 24px rgba(0,229,160,0.3);}
+  .login-footer{margin-top:24px;text-align:center;font-family:var(--font-mono);font-size:13px;color:var(--text-muted);}
+  .login-footer a{color:var(--green);text-decoration:none;}
+
+  /* NAV */
+  .app-nav{background:var(--surface);border-bottom:1px solid var(--border);padding:0 24px;display:flex;align-items:center;justify-content:space-between;height:60px;flex-shrink:0;position:sticky;top:0;z-index:200;}
+  .nav-logo{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:800;cursor:pointer;}
+  .nav-logo-icon{width:32px;height:32px;background:var(--green-dim);border:1px solid rgba(0,229,160,0.3);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;}
+  .nav-logo span{color:var(--green);}
+  .nav-tabs{display:flex;gap:4px;}
+  .nav-tab{padding:8px 14px;background:transparent;border:1px solid transparent;border-radius:8px;color:var(--text-muted);font-family:var(--font-display);font-size:13px;font-weight:600;cursor:pointer;transition:all 0.2s;white-space:nowrap;}
+  .nav-tab:hover{color:var(--text);border-color:var(--border);}
+  .nav-tab.active{background:var(--green-dim);border-color:rgba(0,229,160,0.3);color:var(--green);}
+  .nav-right{display:flex;align-items:center;gap:12px;}
+  .nav-user{font-family:var(--font-mono);font-size:12px;color:var(--text-muted);}
+  .btn-ghost{padding:8px 16px;background:transparent;border:1px solid var(--border);border-radius:8px;color:var(--text-muted);font-family:var(--font-display);font-size:13px;cursor:pointer;transition:all 0.2s;}
+  .btn-ghost:hover{border-color:var(--green);color:var(--green);}
+  .loc-pill{display:flex;align-items:center;gap:6px;padding:6px 12px;background:var(--green-dim);border:1px solid rgba(0,229,160,0.2);border-radius:20px;font-family:var(--font-mono);font-size:11px;color:var(--green);cursor:pointer;transition:all 0.2s;white-space:nowrap;}
+  .loc-pill.loading{color:var(--amber);border-color:rgba(255,179,71,0.2);background:var(--amber-dim);animation:blink 1s infinite;}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:0.4}}
+
+  /* PAGE CONTENT */
+  .page-content{flex:1;padding:24px;max-width:1100px;margin:0 auto;width:100%;}
+
+  /* SECTION LABEL */
+  .section-label{font-family:var(--font-mono);font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--text-muted);margin-bottom:16px;display:flex;align-items:center;gap:12px;}
+  .section-label::after{content:'';flex:1;height:1px;background:var(--border);}
+
+  /* CARDS */
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:24px;}
+  .card-title{font-size:15px;font-weight:800;letter-spacing:-0.3px;margin-bottom:16px;display:flex;align-items:center;gap:10px;}
+  .card-title-icon{width:30px;height:30px;background:var(--green-dim);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;}
+
+  /* HOME PAGE */
+  .home-hero{margin-bottom:28px;}
+  .home-hero h1{font-size:36px;font-weight:800;letter-spacing:-1px;line-height:1.1;margin-bottom:8px;}
+  .home-hero h1 span{color:var(--green);}
+  .home-hero p{color:var(--text-muted);font-family:var(--font-mono);font-size:13px;}
+  .search-bar{display:flex;gap:12px;margin-bottom:28px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:8px;}
+  .search-bar input{flex:1;padding:12px 16px;background:transparent;border:none;color:var(--text);font-family:var(--font-mono);font-size:14px;outline:none;}
+  .search-bar input::placeholder{color:var(--text-dim);}
+  .btn-search{padding:12px 24px;background:var(--green);color:#000;border:none;border-radius:10px;font-family:var(--font-display);font-weight:800;font-size:13px;cursor:pointer;white-space:nowrap;transition:all 0.2s;text-transform:uppercase;}
+  .btn-search:hover{background:#00ffb3;}
+
+  /* GPS BANNER */
+  .gps-banner{display:flex;align-items:center;gap:16px;padding:16px 20px;background:var(--green-dim);border:1px solid rgba(0,229,160,0.2);border-radius:12px;margin-bottom:24px;cursor:pointer;transition:all 0.2s;}
+  .gps-banner:hover{border-color:var(--green);}
+  .gps-banner.error{background:var(--red-dim);border-color:rgba(255,77,109,0.2);}
+  .gps-banner.loading{background:var(--amber-dim);border-color:rgba(255,179,71,0.2);}
+  .gps-icon{font-size:24px;flex-shrink:0;}
+  .gps-text h4{font-size:14px;font-weight:700;color:var(--green);}
+  .gps-banner.error .gps-text h4{color:var(--red);}
+  .gps-banner.loading .gps-text h4{color:var(--amber);}
+  .gps-text p{font-family:var(--font-mono);font-size:12px;color:var(--text-muted);margin-top:2px;}
+  .gps-action{margin-left:auto;padding:8px 16px;background:var(--green);color:#000;border:none;border-radius:8px;font-family:var(--font-display);font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;}
+  .gps-banner.error .gps-action{background:var(--red);color:#fff;}
+
+  /* NEARBY MAP */
+  .map-container{border-radius:14px;overflow:hidden;border:1px solid var(--border);margin-bottom:24px;position:relative;}
+  .map-container #nearby-map{height:320px;width:100%;background:var(--surface2);}
+  .map-overlay-label{position:absolute;top:12px;left:12px;z-index:100;padding:6px 12px;background:rgba(10,12,15,0.85);border:1px solid var(--border);border-radius:8px;font-family:var(--font-mono);font-size:11px;color:var(--green);letter-spacing:1px;backdrop-filter:blur(4px);}
+  .map-recenter{position:absolute;bottom:12px;right:12px;z-index:100;width:36px;height:36px;background:var(--surface);border:1px solid var(--border);border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px;transition:all 0.2s;}
+  .map-recenter:hover{border-color:var(--green);}
+
+  /* LOCATION GRID */
+  .location-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;}
+  .location-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px;cursor:pointer;transition:all 0.25s;position:relative;overflow:hidden;}
+  .location-card:hover{border-color:var(--green);transform:translateY(-2px);box-shadow:0 12px 32px rgba(0,0,0,0.4);}
+  .location-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--green),var(--accent2));opacity:0;transition:opacity 0.25s;}
+  .location-card:hover::before{opacity:1;}
+  .loc-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px;}
+  .loc-icon{width:44px;height:44px;background:var(--green-dim);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px;}
+  .loc-badges{display:flex;flex-direction:column;align-items:flex-end;gap:4px;}
+  .loc-badge{font-family:var(--font-mono);font-size:10px;padding:3px 8px;border-radius:20px;font-weight:500;}
+  .loc-badge.open{background:var(--green-dim);color:var(--green);border:1px solid rgba(0,229,160,0.2);}
+  .loc-badge.busy{background:var(--amber-dim);color:var(--amber);border:1px solid rgba(255,179,71,0.2);}
+  .loc-badge.nearby{background:var(--blue-dim);color:var(--blue);border:1px solid rgba(77,166,255,0.2);}
+  .loc-name{font-size:17px;font-weight:800;margin-bottom:3px;}
+  .loc-addr{font-family:var(--font-mono);font-size:11px;color:var(--text-muted);margin-bottom:4px;}
+  .loc-dist{font-family:var(--font-mono);font-size:11px;color:var(--blue);margin-bottom:12px;}
+  .loc-stats{display:flex;gap:16px;margin-bottom:12px;}
+  .loc-stat-val{font-size:20px;font-weight:800;}
+  .loc-stat-val.green{color:var(--green);}
+  .loc-stat-val.red{color:var(--red);}
+  .loc-stat-label{font-family:var(--font-mono);font-size:10px;color:var(--text-muted);letter-spacing:1px;text-transform:uppercase;}
+  .loc-footer{display:flex;align-items:center;justify-content:space-between;}
+  .loc-price{font-family:var(--font-mono);font-size:12px;color:var(--text-muted);}
+  .loc-price strong{color:var(--text);}
+  .btn-view{padding:8px 16px;background:transparent;border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:var(--font-display);font-size:12px;font-weight:700;cursor:pointer;transition:all 0.2s;}
+  .btn-view:hover{background:var(--green);color:#000;border-color:var(--green);}
+
+  /* ── IMPROPER PARKING PAGE ── */
+  .improper-header{margin-bottom:24px;}
+  .improper-header h1{font-size:28px;font-weight:800;letter-spacing:-0.5px;margin-bottom:6px;}
+  .improper-header p{font-family:var(--font-mono);font-size:13px;color:var(--text-muted);}
+
+  .improper-layout{display:grid;grid-template-columns:1fr 340px;gap:20px;}
+  @media(max-width:820px){.improper-layout{grid-template-columns:1fr;}}
+
+  #violation-map{height:480px;width:100%;background:var(--surface2);border-radius:14px;border:1px solid var(--border);}
+
+  .violation-panel{display:flex;flex-direction:column;gap:14px;}
+  .stat-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .stat-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;text-align:center;}
+  .stat-box-val{font-size:28px;font-weight:800;}
+  .stat-box-val.red{color:var(--red);}
+  .stat-box-val.amber{color:var(--amber);}
+  .stat-box-val.green{color:var(--green);}
+  .stat-box-label{font-family:var(--font-mono);font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-top:4px;}
+
+  .violation-list{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;max-height:340px;overflow-y:auto;}
+  .violation-item{padding:14px 16px;border-bottom:1px solid var(--border);cursor:pointer;transition:all 0.2s;}
+  .violation-item:last-child{border-bottom:none;}
+  .violation-item:hover{background:var(--surface2);}
+  .violation-item.selected{background:var(--red-dim);border-left:3px solid var(--red);}
+  .viol-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;}
+  .viol-id{font-family:var(--font-mono);font-size:12px;font-weight:500;color:var(--red);}
+  .viol-time{font-family:var(--font-mono);font-size:11px;color:var(--text-muted);}
+  .viol-type{font-size:13px;font-weight:700;margin-bottom:3px;}
+  .viol-loc{font-family:var(--font-mono);font-size:11px;color:var(--text-muted);}
+  .viol-severity{display:inline-block;padding:2px 8px;border-radius:10px;font-family:var(--font-mono);font-size:10px;margin-top:4px;}
+  .sev-high{background:var(--red-dim);color:var(--red);border:1px solid rgba(255,77,109,0.2);}
+  .sev-medium{background:var(--amber-dim);color:var(--amber);border:1px solid rgba(255,179,71,0.2);}
+  .sev-low{background:var(--green-dim);color:var(--green);border:1px solid rgba(0,229,160,0.2);}
+
+  .filter-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;}
+  .filter-btn{padding:6px 14px;background:transparent;border:1px solid var(--border);border-radius:20px;font-family:var(--font-mono);font-size:11px;color:var(--text-muted);cursor:pointer;transition:all 0.2s;}
+  .filter-btn:hover{border-color:var(--text-muted);color:var(--text);}
+  .filter-btn.active{background:var(--red-dim);border-color:rgba(255,77,109,0.3);color:var(--red);}
+  .filter-btn.active.amber{background:var(--amber-dim);border-color:rgba(255,179,71,0.3);color:var(--amber);}
+
+  .report-btn{width:100%;padding:14px;background:var(--red);color:#fff;border:none;border-radius:10px;font-family:var(--font-display);font-weight:800;font-size:14px;cursor:pointer;transition:all 0.2s;text-transform:uppercase;letter-spacing:0.5px;}
+  .report-btn:hover{background:#ff6b85;transform:translateY(-1px);box-shadow:0 6px 20px rgba(255,77,109,0.3);}
+
+  /* SLOT SELECTION */
+  .slot-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px;flex-wrap:wrap;gap:16px;}
+  .slot-header h1{font-size:26px;font-weight:800;letter-spacing:-0.5px;}
+  .slot-header p{color:var(--text-muted);font-family:var(--font-mono);font-size:13px;margin-top:4px;}
+  .slot-legend{display:flex;gap:14px;flex-wrap:wrap;}
+  .legend-item{display:flex;align-items:center;gap:6px;font-family:var(--font-mono);font-size:11px;color:var(--text-muted);}
+  .legend-dot{width:12px;height:12px;border-radius:3px;}
+  .legend-dot.green{background:var(--green);}
+  .legend-dot.red{background:var(--red);}
+  .legend-dot.selected{background:var(--accent2);}
+  .slot-zone{margin-bottom:28px;}
+  .zone-label{font-family:var(--font-mono);font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--text-muted);margin-bottom:12px;display:flex;align-items:center;gap:12px;}
+  .zone-label::after{content:'';flex:1;height:1px;background:var(--border);}
+  .slot-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}
+  .slot-box{aspect-ratio:1;border-radius:12px;border:2px solid;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:12px;cursor:pointer;transition:all 0.2s;user-select:none;}
+  .slot-box.available{background:var(--green-dim);border-color:rgba(0,229,160,0.3);color:var(--green);}
+  .slot-box.available:hover{background:rgba(0,229,160,0.2);border-color:var(--green);transform:scale(1.05);}
+  .slot-box.occupied{background:var(--red-dim);border-color:rgba(255,77,109,0.2);color:var(--red);cursor:not-allowed;opacity:0.7;}
+  .slot-box.selected{background:rgba(124,109,250,0.2);border-color:var(--accent2);color:var(--accent2);transform:scale(1.05);box-shadow:0 0 20px rgba(124,109,250,0.3);}
+  .slot-icon{font-size:18px;margin-bottom:4px;}
+  .slot-action-bar{position:sticky;bottom:0;background:var(--surface);border-top:1px solid var(--border);padding:16px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;z-index:50;}
+  .selected-info{font-family:var(--font-mono);font-size:14px;}
+  .selected-info span{color:var(--green);}
+  .btn-continue{padding:14px 28px;background:var(--green);color:#000;border:none;border-radius:10px;font-family:var(--font-display);font-size:14px;font-weight:800;cursor:pointer;transition:all 0.2s;text-transform:uppercase;}
+  .btn-continue:hover:not(:disabled){background:#00ffb3;}
+  .btn-continue:disabled{opacity:0.4;cursor:not-allowed;}
+
+  /* BOOKING */
+  .booking-layout{display:grid;grid-template-columns:1fr 320px;gap:24px;}
+  @media(max-width:768px){.booking-layout{grid-template-columns:1fr;}.slot-grid{grid-template-columns:repeat(3,1fr);}}
+  .booking-slot-info{display:flex;align-items:center;gap:14px;padding:14px;background:var(--surface2);border-radius:12px;margin-bottom:20px;}
+  .booking-slot-badge{width:48px;height:48px;background:rgba(124,109,250,0.15);border:2px solid var(--accent2);border-radius:10px;display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:14px;font-weight:500;color:var(--accent2);flex-shrink:0;}
+  .booking-slot-detail h3{font-size:14px;font-weight:700;}
+  .booking-slot-detail p{font-family:var(--font-mono);font-size:11px;color:var(--text-muted);margin-top:2px;}
+  .time-options{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:18px;}
+  .time-opt{padding:12px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;text-align:center;cursor:pointer;transition:all 0.2s;}
+  .time-opt:hover{border-color:var(--green);}
+  .time-opt.active{background:var(--green-dim);border-color:var(--green);color:var(--green);}
+  .time-opt-val{font-size:17px;font-weight:800;}
+  .time-opt-label{font-family:var(--font-mono);font-size:10px;color:var(--text-muted);text-transform:uppercase;margin-top:2px;}
+  .time-opt.active .time-opt-label{color:rgba(0,229,160,0.7);}
+  .custom-time{display:none;margin-bottom:18px;}
+  .custom-time.show{display:block;}
+  .custom-time input{width:100%;padding:12px 16px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--text);font-family:var(--font-mono);font-size:14px;outline:none;}
+  .custom-time input:focus{border-color:var(--green);}
+  .date-picker-row{margin-bottom:20px;}
+  .date-picker-row label{display:block;font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-muted);margin-bottom:8px;font-family:var(--font-mono);}
+  .date-picker-row input{width:100%;padding:12px 16px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--text);font-family:var(--font-mono);font-size:14px;outline:none;}
+  .date-picker-row input:focus{border-color:var(--green);}
+  .booking-summary{background:var(--surface2);border-radius:12px;padding:18px;}
+  .summary-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);}
+  .summary-row:last-child{border-bottom:none;}
+  .summary-label{font-family:var(--font-mono);font-size:12px;color:var(--text-muted);}
+  .summary-val{font-family:var(--font-mono);font-size:13px;font-weight:500;}
+  .summary-total{font-size:20px;font-weight:800;color:var(--green);}
+  .btn-confirm{width:100%;padding:15px;background:var(--green);color:#000;border:none;border-radius:10px;font-family:var(--font-display);font-size:14px;font-weight:800;cursor:pointer;transition:all 0.2s;text-transform:uppercase;margin-top:18px;}
+  .btn-confirm:hover{background:#00ffb3;transform:translateY(-1px);}
+  .order-card{position:sticky;top:80px;}
+
+  /* PAYMENT */
+  .payment-layout{display:grid;grid-template-columns:1fr 300px;gap:24px;}
+  @media(max-width:768px){.payment-layout{grid-template-columns:1fr;}}
+  .payment-methods{display:flex;flex-direction:column;gap:10px;margin-bottom:20px;}
+  .pay-method{padding:16px 18px;background:var(--surface2);border:2px solid var(--border);border-radius:12px;cursor:pointer;transition:all 0.2s;display:flex;align-items:center;gap:14px;}
+  .pay-method.active{border-color:var(--green);background:var(--green-dim);}
+  .pay-method-icon{font-size:22px;width:36px;text-align:center;}
+  .pay-method-info h4{font-size:13px;font-weight:700;}
+  .pay-method-info p{font-family:var(--font-mono);font-size:11px;color:var(--text-muted);margin-top:2px;}
+  .pay-check{width:18px;height:18px;border-radius:50%;border:2px solid var(--border);margin-left:auto;flex-shrink:0;transition:all 0.2s;display:flex;align-items:center;justify-content:center;}
+  .pay-method.active .pay-check{background:var(--green);border-color:var(--green);}
+  .pay-method.active .pay-check::after{content:'✓';font-size:10px;color:#000;font-weight:800;}
+  .upi-input-wrap,.card-form{display:none;}
+  .upi-input-wrap.show,.card-form.show{display:block;}
+  .upi-input-wrap{margin-bottom:16px;}
+  .upi-input-wrap input{width:100%;padding:13px 16px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--text);font-family:var(--font-mono);font-size:14px;outline:none;}
+  .upi-input-wrap input:focus{border-color:var(--green);}
+  .card-form{margin-bottom:16px;display:flex;flex-direction:column;gap:10px;}
+  .card-form.show{display:flex;}
+  .card-form input{width:100%;padding:13px 16px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--text);font-family:var(--font-mono);font-size:14px;outline:none;}
+  .card-form input:focus{border-color:var(--green);}
+  .card-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .btn-pay{width:100%;padding:16px;background:var(--green);color:#000;border:none;border-radius:12px;font-family:var(--font-display);font-size:15px;font-weight:800;cursor:pointer;transition:all 0.2s;text-transform:uppercase;letter-spacing:1px;}
+  .btn-pay:hover{background:#00ffb3;transform:translateY(-2px);box-shadow:0 10px 32px rgba(0,229,160,0.4);}
+  .secure-badge{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;font-family:var(--font-mono);font-size:11px;color:var(--text-muted);}
+  .order-divider{height:1px;background:var(--border);margin:14px 0;}
+
+  /* CONFIRMATION */
+  #page-confirm{justify-content:center;align-items:center;background:radial-gradient(ellipse 60% 50% at 50% 30%,rgba(0,229,160,0.06) 0%,transparent 70%),var(--bg);}
+  .confirm-card{max-width:460px;width:90%;background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:40px 36px;text-align:center;position:relative;overflow:hidden;animation:confirmPop 0.6s cubic-bezier(0.175,0.885,0.32,1.275) both;}
+  @keyframes confirmPop{from{opacity:0;transform:scale(0.85)}to{opacity:1;transform:scale(1)}}
+  .confirm-card::before{content:'';position:absolute;top:-1px;left:10%;right:10%;height:2px;background:linear-gradient(90deg,transparent,var(--green),transparent);}
+  .confirm-glow{width:84px;height:84px;background:var(--green-dim);border:2px solid rgba(0,229,160,0.4);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:38px;margin:0 auto 20px;box-shadow:0 0 40px rgba(0,229,160,0.2);animation:pulse 2s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{box-shadow:0 0 40px rgba(0,229,160,0.2)}50%{box-shadow:0 0 60px rgba(0,229,160,0.4)}}
+  .confirm-card h1{font-size:26px;font-weight:800;letter-spacing:-0.5px;margin-bottom:6px;}
+  .confirm-card h1 span{color:var(--green);}
+  .confirm-card>p{color:var(--text-muted);font-family:var(--font-mono);font-size:12px;margin-bottom:24px;}
+  .confirm-details{background:var(--surface2);border-radius:12px;padding:16px;margin-bottom:20px;text-align:left;}
+  .confirm-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);}
+  .confirm-row:last-child{border-bottom:none;}
+  .confirm-key{font-family:var(--font-mono);font-size:11px;color:var(--text-muted);}
+  .confirm-val{font-family:var(--font-mono);font-size:12px;font-weight:500;}
+  .confirm-val.green{color:var(--green);}
+  .qr-wrap{margin-bottom:24px;}
+  .qr-code{width:110px;height:110px;margin:0 auto;border-radius:10px;background:var(--surface2);border:1px solid var(--border);overflow:hidden;}
+  .qr-label{font-family:var(--font-mono);font-size:10px;color:var(--text-muted);margin-top:6px;letter-spacing:1.5px;text-transform:uppercase;}
+  .btn-new-booking{padding:13px 28px;background:transparent;border:1px solid var(--green);color:var(--green);border-radius:10px;font-family:var(--font-display);font-size:13px;font-weight:700;cursor:pointer;transition:all 0.2s;text-transform:uppercase;}
+  .btn-new-booking:hover{background:var(--green);color:#000;}
+
+  /* STEPS BAR */
+  .steps-bar{display:flex;align-items:center;padding:10px 24px;gap:0;background:var(--surface);border-bottom:1px solid var(--border);overflow-x:auto;}
+  .step{display:flex;align-items:center;gap:7px;flex-shrink:0;}
+  .step-dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:10px;color:var(--text-muted);transition:all 0.3s;flex-shrink:0;}
+  .step-dot.done{background:var(--green);border-color:var(--green);color:#000;font-weight:700;}
+  .step-dot.active{border-color:var(--green);color:var(--green);}
+  .step-label{font-family:var(--font-mono);font-size:11px;color:var(--text-muted);white-space:nowrap;}
+  .step-label.active{color:var(--green);}
+  .step-sep{width:20px;height:1px;background:var(--border);margin:0 4px;flex-shrink:0;}
+
+  /* LOADING */
+  .loading-overlay{display:none;position:fixed;inset:0;background:rgba(10,12,15,0.85);z-index:500;align-items:center;justify-content:center;flex-direction:column;gap:16px;backdrop-filter:blur(4px);}
+  .loading-overlay.show{display:flex;}
+  .spinner{width:44px;height:44px;border:3px solid var(--border);border-top-color:var(--green);border-radius:50%;animation:spin 0.8s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .loading-text{font-family:var(--font-mono);font-size:14px;color:var(--text-muted);}
+
+  /* MODAL */
+  .modal-overlay{display:none;position:fixed;inset:0;background:rgba(10,12,15,0.85);z-index:400;align-items:center;justify-content:center;backdrop-filter:blur(4px);}
+  .modal-overlay.show{display:flex;}
+  .modal{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:32px;max-width:440px;width:90%;animation:fadeIn 0.3s ease;}
+  .modal h3{font-size:20px;font-weight:800;margin-bottom:8px;}
+  .modal p{font-family:var(--font-mono);font-size:13px;color:var(--text-muted);margin-bottom:24px;line-height:1.6;}
+  .modal-actions{display:flex;gap:12px;}
+  .btn-modal-primary{flex:1;padding:13px;background:var(--red);color:#fff;border:none;border-radius:10px;font-family:var(--font-display);font-weight:800;font-size:13px;cursor:pointer;transition:all 0.2s;}
+  .btn-modal-primary:hover{background:#ff6b85;}
+  .btn-modal-secondary{flex:1;padding:13px;background:transparent;color:var(--text-muted);border:1px solid var(--border);border-radius:10px;font-family:var(--font-display);font-weight:700;font-size:13px;cursor:pointer;transition:all 0.2s;}
+  .btn-modal-secondary:hover{border-color:var(--text-muted);color:var(--text);}
+
+  /* LEAFLET OVERRIDES */
+  .leaflet-container{background:#111418 !important;}
+  .leaflet-tile{filter:brightness(0.85) saturate(0.7) hue-rotate(180deg) invert(1) hue-rotate(180deg);}
+  .custom-marker{background:transparent;border:none;}
+  ::-webkit-scrollbar{width:5px;height:5px;}
+  ::-webkit-scrollbar-track{background:var(--bg);}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+  input[type="date"]::-webkit-calendar-picker-indicator{filter:invert(0.5);cursor:pointer;}
+</style>
+</head>
+<body>
+
+<!-- ═══ LOGIN ═══ -->
+<div id="page-login" class="page active">
+  <div class="login-card">
+    <div class="login-logo"><div class="login-logo-icon">🅿</div><div class="login-logo-text">Park<span>Smart</span></div></div>
+    <div class="login-tagline">/ GPS-Enabled Intelligent Parking System</div>
+    <h1>Welcome Back</h1>
+    <p>Sign in to manage your parking</p>
+    <div class="input-group"><label>Email</label><input type="email" id="login-email" placeholder="you@example.com" value="demo@parksmart.io"></div>
+    <div class="input-group"><label>Password</label><input type="password" id="login-pass" placeholder="••••••••" value="demo1234"></div>
+    <button class="btn-primary" onclick="goLogin()">Login →</button>
+    <div class="login-footer">New here? <a href="#">Create account</a></div>
+  </div>
+</div>
+
+<!-- ═══ HOME PAGE ═══ -->
+<div id="page-home" class="page">
+  <nav class="app-nav">
+    <div class="nav-logo" onclick="showTab('tab-home')"><div class="nav-logo-icon">🅿</div>Park<span>Smart</span></div>
+    <div class="nav-tabs">
+      <button class="nav-tab active" id="tab-home-btn" onclick="showTab('tab-home')">🏠 Home</button>
+      <button class="nav-tab" id="tab-nearby-btn" onclick="showTab('tab-nearby')">📍 Nearby</button>
+      <button class="nav-tab" id="tab-violations-btn" onclick="showTab('tab-violations')">⚠️ Violations</button>
+    </div>
+    <div class="nav-right">
+      <div class="loc-pill" id="gps-pill" onclick="requestLocation()">📍 Locating…</div>
+      <button class="btn-ghost" onclick="goPage('login')">Logout</button>
+    </div>
+  </nav>
+
+  <!-- TAB: HOME -->
+  <div id="tab-home" class="page-content">
+    <div class="home-hero">
+      <h1>Find <span>Available</span><br>Parking Near You</h1>
+      <p>// Real-time slot availability · GPS-enabled search</p>
+    </div>
+    <div class="search-bar">
+      <input type="text" placeholder="Search by location, area or landmark…" id="search-input">
+      <button class="btn-search" onclick="filterLocations()">Search</button>
+    </div>
+    <div class="section-label">// All Locations</div>
+    <div class="location-grid" id="location-grid"></div>
+  </div>
+
+  <!-- TAB: NEARBY -->
+  <div id="tab-nearby" class="page-content" style="display:none;">
+    <div class="home-hero">
+      <h1>📍 Parking <span>Near Me</span></h1>
+      <p>// Sorted by distance from your current GPS location</p>
+    </div>
+    <div class="gps-banner" id="gps-banner" onclick="requestLocation()">
+      <div class="gps-icon">🛰️</div>
+      <div class="gps-text"><h4>Enable Location Access</h4><p>Tap to find parking slots near you in real-time</p></div>
+      <button class="gps-action">Enable GPS</button>
+    </div>
+    <div class="map-container" style="margin-bottom:24px;">
+      <div id="nearby-map"></div>
+      <div class="map-overlay-label">📍 LIVE MAP · NEARBY PARKING</div>
+      <div class="map-recenter" onclick="recenterMap()" title="Re-center">🎯</div>
+    </div>
+    <div class="section-label">// Nearest Parking Locations</div>
+    <div class="location-grid" id="nearby-grid"></div>
+  </div>
+
+  <!-- TAB: VIOLATIONS -->
+  <div id="tab-violations" class="page-content" style="display:none;">
+    <div class="improper-header">
+      <h1>⚠️ Improper <span style="color:var(--red)">Parking</span> Detection</h1>
+      <p>// Live GPS map of vehicles parked in violation zones</p>
+    </div>
+    <div class="filter-bar">
+      <button class="filter-btn active" onclick="filterViolations('all',this)">All</button>
+      <button class="filter-btn" onclick="filterViolations('high',this)">🔴 High Severity</button>
+      <button class="filter-btn amber" onclick="filterViolations('medium',this)">🟡 Medium</button>
+      <button class="filter-btn" onclick="filterViolations('low',this)">🟢 Low</button>
+    </div>
+    <div class="improper-layout">
+      <div>
+        <div id="violation-map" style="border-radius:14px;border:1px solid var(--border);"></div>
+      </div>
+      <div class="violation-panel">
+        <div class="stat-row">
+          <div class="stat-box"><div class="stat-box-val red" id="viol-count-high">4</div><div class="stat-box-label">High Severity</div></div>
+          <div class="stat-box"><div class="stat-box-val amber" id="viol-count-medium">6</div><div class="stat-box-label">Medium</div></div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-box"><div class="stat-box-val green" id="viol-count-low">3</div><div class="stat-box-label">Low Severity</div></div>
+          <div class="stat-box"><div class="stat-box-val" id="viol-count-total">13</div><div class="stat-box-label">Total Active</div></div>
+        </div>
+        <div class="section-label" style="margin-bottom:8px;">// Active Violations</div>
+        <div class="violation-list" id="violation-list"></div>
+        <button class="report-btn" onclick="showReportModal()">📸 Report New Violation</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ SLOT SELECTION ═══ -->
+<div id="page-slots" class="page">
+  <nav class="app-nav">
+    <div class="nav-logo"><div class="nav-logo-icon">🅿</div>Park<span>Smart</span></div>
+    <div class="nav-right"><button class="btn-ghost" onclick="goPage('home')">← Back</button></div>
+  </nav>
+  <div class="steps-bar">
+    <div class="step"><div class="step-dot done">✓</div><div class="step-label">Location</div></div>
+    <div class="step-sep"></div>
+    <div class="step"><div class="step-dot active">2</div><div class="step-label active">Select Slot</div></div>
+    <div class="step-sep"></div>
+    <div class="step"><div class="step-dot">3</div><div class="step-label">Booking</div></div>
+    <div class="step-sep"></div>
+    <div class="step"><div class="step-dot">4</div><div class="step-label">Payment</div></div>
+    <div class="step-sep"></div>
+    <div class="step"><div class="step-dot">5</div><div class="step-label">Done</div></div>
+  </div>
+  <div class="page-content" style="padding-bottom:90px">
+    <div class="slot-header">
+      <div><h1 id="slots-title">Slot Selection</h1><p id="slots-subtitle">// Tap a green slot to select it</p></div>
+      <div class="slot-legend">
+        <div class="legend-item"><div class="legend-dot green"></div>Available</div>
+        <div class="legend-item"><div class="legend-dot red"></div>Occupied</div>
+        <div class="legend-item"><div class="legend-dot selected"></div>Selected</div>
+      </div>
+    </div>
+    <div id="slots-container"></div>
+  </div>
+  <div class="slot-action-bar">
+    <div class="selected-info" id="slot-selected-info">No slot selected</div>
+    <button class="btn-continue" id="btn-book-slot" disabled onclick="goBooking()">Continue to Booking →</button>
+  </div>
+</div>
+
+<!-- ═══ BOOKING ═══ -->
+<div id="page-booking" class="page">
+  <nav class="app-nav">
+    <div class="nav-logo"><div class="nav-logo-icon">🅿</div>Park<span>Smart</span></div>
+    <div class="nav-right"><button class="btn-ghost" onclick="goPage('slots')">← Back</button></div>
+  </nav>
+  <div class="steps-bar">
+    <div class="step"><div class="step-dot done">✓</div><div class="step-label">Location</div></div><div class="step-sep"></div>
+    <div class="step"><div class="step-dot done">✓</div><div class="step-label">Slot</div></div><div class="step-sep"></div>
+    <div class="step"><div class="step-dot active">3</div><div class="step-label active">Booking</div></div><div class="step-sep"></div>
+    <div class="step"><div class="step-dot">4</div><div class="step-label">Payment</div></div><div class="step-sep"></div>
+    <div class="step"><div class="step-dot">5</div><div class="step-label">Done</div></div>
+  </div>
+  <div class="page-content">
+    <h1 style="font-size:26px;font-weight:800;letter-spacing:-0.5px;margin-bottom:20px">Booking Details</h1>
+    <div class="booking-layout">
+      <div>
+        <div class="card">
+          <div class="card-title"><div class="card-title-icon">🅿</div>Selected Slot</div>
+          <div class="booking-slot-info">
+            <div class="booking-slot-badge" id="booking-slot-badge">A1</div>
+            <div class="booking-slot-detail"><h3 id="booking-location-name">Mall A</h3><p id="booking-location-addr">Location</p></div>
+          </div>
+          <div class="card-title" style="margin-top:16px"><div class="card-title-icon">⏱</div>Duration</div>
+          <div class="time-options">
+            <div class="time-opt active" onclick="selectTime(1,this)"><div class="time-opt-val">1</div><div class="time-opt-label">Hour</div></div>
+            <div class="time-opt" onclick="selectTime(2,this)"><div class="time-opt-val">2</div><div class="time-opt-label">Hours</div></div>
+            <div class="time-opt" onclick="selectTime(3,this)"><div class="time-opt-val">3</div><div class="time-opt-label">Hours</div></div>
+            <div class="time-opt" onclick="selectTime(6,this)"><div class="time-opt-val">6</div><div class="time-opt-label">Hours</div></div>
+            <div class="time-opt" onclick="selectTime(12,this)"><div class="time-opt-val">12</div><div class="time-opt-label">Hours</div></div>
+            <div class="time-opt" onclick="selectTime('custom',this)"><div class="time-opt-val">✎</div><div class="time-opt-label">Custom</div></div>
+          </div>
+          <div class="custom-time" id="custom-time-input"><input type="number" min="1" max="24" placeholder="Enter hours (1–24)" oninput="updateCustomTime(this.value)"></div>
+          <div class="date-picker-row"><label>Date</label><input type="date" id="booking-date" onchange="updateSummary()"></div>
+        </div>
+      </div>
+      <div>
+        <div class="card order-card">
+          <div class="card-title"><div class="card-title-icon">📋</div>Summary</div>
+          <div class="booking-summary">
+            <div class="summary-row"><span class="summary-label">Slot</span><span class="summary-val" id="sum-slot">–</span></div>
+            <div class="summary-row"><span class="summary-label">Location</span><span class="summary-val" id="sum-loc">–</span></div>
+            <div class="summary-row"><span class="summary-label">Date</span><span class="summary-val" id="sum-date">–</span></div>
+            <div class="summary-row"><span class="summary-label">Duration</span><span class="summary-val" id="sum-dur">1 Hour</span></div>
+            <div class="summary-row"><span class="summary-label">Rate</span><span class="summary-val" id="sum-rate">₹40/hr</span></div>
+            <div class="summary-row"><span class="summary-label">Total</span><span class="summary-val summary-total" id="sum-total">₹40</span></div>
+          </div>
+          <button class="btn-confirm" onclick="goPayment()">Confirm Booking →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ PAYMENT ═══ -->
+<div id="page-payment" class="page">
+  <nav class="app-nav">
+    <div class="nav-logo"><div class="nav-logo-icon">🅿</div>Park<span>Smart</span></div>
+    <div class="nav-right"><button class="btn-ghost" onclick="goPage('booking')">← Back</button></div>
+  </nav>
+  <div class="steps-bar">
+    <div class="step"><div class="step-dot done">✓</div><div class="step-label">Location</div></div><div class="step-sep"></div>
+    <div class="step"><div class="step-dot done">✓</div><div class="step-label">Slot</div></div><div class="step-sep"></div>
+    <div class="step"><div class="step-dot done">✓</div><div class="step-label">Booking</div></div><div class="step-sep"></div>
+    <div class="step"><div class="step-dot active">4</div><div class="step-label active">Payment</div></div><div class="step-sep"></div>
+    <div class="step"><div class="step-dot">5</div><div class="step-label">Done</div></div>
+  </div>
+  <div class="page-content">
+    <h1 style="font-size:26px;font-weight:800;letter-spacing:-0.5px;margin-bottom:20px">Complete Payment</h1>
+    <div class="payment-layout">
+      <div>
+        <div class="card">
+          <div class="card-title"><div class="card-title-icon">💳</div>Payment Method</div>
+          <div class="payment-methods">
+            <div class="pay-method active" onclick="selectPayMethod('upi',this)"><div class="pay-method-icon">📱</div><div class="pay-method-info"><h4>UPI</h4><p>Pay via any UPI app</p></div><div class="pay-check"></div></div>
+            <div class="pay-method" onclick="selectPayMethod('card',this)"><div class="pay-method-icon">💳</div><div class="pay-method-info"><h4>Debit / Credit Card</h4><p>Visa, Mastercard, RuPay</p></div><div class="pay-check"></div></div>
+            <div class="pay-method" onclick="selectPayMethod('wallet',this)"><div class="pay-method-icon">👛</div><div class="pay-method-info"><h4>Digital Wallet</h4><p>Paytm, PhonePe</p></div><div class="pay-check"></div></div>
+          </div>
+          <div class="upi-input-wrap show" id="upi-wrap"><label style="display:block;font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-muted);margin-bottom:8px;font-family:var(--font-mono)">UPI ID</label><input type="text" placeholder="yourname@upi" value="demo@okicici"></div>
+          <div class="card-form" id="card-form"><input type="text" placeholder="Cardholder Name" value="Demo User"><input type="text" placeholder="Card Number" value="4111 1111 1111 1111"><div class="card-row"><input type="text" placeholder="MM/YY" value="12/28"><input type="text" placeholder="CVV" value="123"></div></div>
+          <button class="btn-pay" onclick="processPayment()">Pay <span id="pay-amount">₹40</span> Now →</button>
+          <div class="secure-badge">🔒 256-bit encrypted · Secure transaction</div>
+        </div>
+      </div>
+      <div>
+        <div class="card order-card">
+          <div class="card-title"><div class="card-title-icon">🧾</div>Order</div>
+          <div class="booking-summary">
+            <div class="summary-row"><span class="summary-label">Slot</span><span class="summary-val" id="pay-sum-slot">–</span></div>
+            <div class="summary-row"><span class="summary-label">Location</span><span class="summary-val" id="pay-sum-loc">–</span></div>
+            <div class="summary-row"><span class="summary-label">Duration</span><span class="summary-val" id="pay-sum-dur">–</span></div>
+            <div class="summary-row"><span class="summary-label">Date</span><span class="summary-val" id="pay-sum-date">–</span></div>
+          </div>
+          <div class="order-divider"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <span style="font-family:var(--font-mono);font-size:12px;color:var(--text-muted)">Amount Due</span>
+            <span style="font-size:22px;font-weight:800;color:var(--green)" id="pay-sum-total">₹40</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ CONFIRMATION ═══ -->
+<div id="page-confirm" class="page">
+  <div class="confirm-card">
+    <div class="confirm-glow">✅</div>
+    <h1>Booking <span>Confirmed!</span></h1>
+    <p>// Your parking slot has been reserved</p>
+    <div class="confirm-details">
+      <div class="confirm-row"><span class="confirm-key">Booking ID</span><span class="confirm-val green" id="conf-id">–</span></div>
+      <div class="confirm-row"><span class="confirm-key">Slot</span><span class="confirm-val" id="conf-slot">–</span></div>
+      <div class="confirm-row"><span class="confirm-key">Location</span><span class="confirm-val" id="conf-loc">–</span></div>
+      <div class="confirm-row"><span class="confirm-key">Date</span><span class="confirm-val" id="conf-date">–</span></div>
+      <div class="confirm-row"><span class="confirm-key">Duration</span><span class="confirm-val" id="conf-dur">–</span></div>
+      <div class="confirm-row"><span class="confirm-key">Paid</span><span class="confirm-val green" id="conf-paid">–</span></div>
+    </div>
+    <div class="qr-wrap"><div class="qr-code" id="qr-code"></div><div class="qr-label">Scan at Entry Gate</div></div>
+    <button class="btn-new-booking" onclick="newBooking()">Book Another Slot</button>
+  </div>
+</div>
+
+<!-- REPORT MODAL -->
+<div class="modal-overlay" id="report-modal">
+  <div class="modal">
+    <h3>📸 Report Violation</h3>
+    <p>Submit a report for an improperly parked vehicle. Our patrol team will be notified immediately.</p>
+    <div class="input-group"><label>Location / Landmark</label><input type="text" placeholder="e.g. Near City Mall Gate 2" style="width:100%;padding:12px 16px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--text);font-family:var(--font-mono);font-size:14px;outline:none;"></div>
+    <div class="input-group"><label>Violation Type</label><input type="text" placeholder="e.g. Blocking fire exit, No-parking zone" style="width:100%;padding:12px 16px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--text);font-family:var(--font-mono);font-size:14px;outline:none;"></div>
+    <div class="input-group" style="margin-bottom:24px"><label>Vehicle Number (optional)</label><input type="text" placeholder="e.g. MH12AB1234" style="width:100%;padding:12px 16px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--text);font-family:var(--font-mono);font-size:14px;outline:none;"></div>
+    <div class="modal-actions">
+      <button class="btn-modal-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn-modal-primary" onclick="submitReport()">Submit Report</button>
+    </div>
+  </div>
+</div>
+
+<!-- LOADING -->
+<div class="loading-overlay" id="loading-overlay">
+  <div class="spinner"></div>
+  <div class="loading-text" id="loading-text">Processing…</div>
+</div>
+
+<script>
+// ════════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════════
+const state = {
+  location: null, slot: null, hours: 1, date: '', total: 0, payMethod: 'upi',
+  userLat: null, userLng: null, locationName: 'Unknown'
+};
+
+const LOCATIONS = [
+  { id:'mall-a', name:'Mall A Parking', addr:'1st Floor, City Mall Complex', icon:'🏬', avail:12, total:24, rate:40, badge:'open', lat:19.0760, lng:72.8777 },
+  { id:'office', name:'Office Area', addr:'Block C, Corporate Hub', icon:'🏢', avail:6, total:20, rate:30, badge:'busy', lat:19.0820, lng:72.8856 },
+  { id:'street', name:'Street Parking', addr:'MG Road, Main Market', icon:'🛣️', avail:18, total:30, rate:20, badge:'open', lat:19.0680, lng:72.8700 },
+  { id:'metro', name:'Metro Station P', addr:'Platform 2, Metro Hub', icon:'🚇', avail:4, total:16, rate:15, badge:'busy', lat:19.0900, lng:72.8600 },
+];
+
+const VIOLATIONS = [
+  { id:'V001', type:'Blocking Fire Exit', loc:'City Mall Gate 3', lat:19.0770, lng:72.8790, severity:'high', time:'10 min ago', vehicle:'MH12AB3456' },
+  { id:'V002', type:'No-Parking Zone', loc:'MG Road, Near Bank', lat:19.0690, lng:72.8710, severity:'high', time:'22 min ago', vehicle:'MH04CD7890' },
+  { id:'V003', type:'Double Parking', loc:'Corporate Hub Entry', lat:19.0825, lng:72.8860, severity:'medium', time:'35 min ago', vehicle:'MH43EF1122' },
+  { id:'V004', type:'Blocking Footpath', loc:'Market Street', lat:19.0700, lng:72.8680, severity:'medium', time:'48 min ago', vehicle:'MH01GH3344' },
+  { id:'V005', type:'Expired Meter', loc:'Street Parking Lot B', lat:19.0672, lng:72.8720, severity:'low', time:'1 hr ago', vehicle:'MH02IJ5566' },
+  { id:'V006', type:'Blocking Driveway', loc:'Residential Zone 4', lat:19.0840, lng:72.8840, severity:'high', time:'1.5 hr ago', vehicle:'MH05KL7788' },
+  { id:'V007', type:'Handicap Zone Violation', loc:'Mall A Level 2', lat:19.0765, lng:72.8782, severity:'high', time:'2 hr ago', vehicle:'MH06MN9900' },
+  { id:'V008', type:'Wrong Direction Park', loc:'One-way Lane 7', lat:19.0715, lng:72.8698, severity:'medium', time:'2.5 hr ago', vehicle:'MH07OP1234' },
+  { id:'V009', type:'Blocking Intersection', loc:'5-Point Crossing', lat:19.0795, lng:72.8768, severity:'medium', time:'3 hr ago', vehicle:'MH08QR5678' },
+  { id:'V010', type:'Over Time Parking', loc:'Mall A Level 1', lat:19.0758, lng:72.8775, severity:'low', time:'3.5 hr ago', vehicle:'MH09ST9012' },
+  { id:'V011', type:'No-Parking Zone', loc:'Hospital Entry', lat:19.0860, lng:72.8820, severity:'medium', time:'4 hr ago', vehicle:'MH10UV3456' },
+  { id:'V012', type:'Expired Meter', loc:'Park Street Lot', lat:19.0645, lng:72.8740, severity:'low', time:'4.5 hr ago', vehicle:'MH11WX7890' },
+  { id:'V013', type:'Blocking Bus Stop', loc:'Bus Stand 12A', lat:19.0880, lng:72.8660, severity:'medium', time:'5 hr ago', vehicle:'MH12YZ2345' },
+];
+
+const SLOT_DATA = {
+  'mall-a':{ zones:['Zone A','Zone B'], rows:[['A1','A2','A3','A4','A5','A6'],['A7','A8','A9','A10','A11','A12'],['B1','B2','B3','B4','B5','B6'],['B7','B8','B9','B10','B11','B12']], occupied:['A2','A5','A8','A11','B3','B6','B9','B12'] },
+  'office':{ zones:['Level 1','Level 2'], rows:[['L1-01','L1-02','L1-03','L1-04'],['L1-05','L1-06','L1-07','L1-08'],['L2-01','L2-02','L2-03','L2-04'],['L2-05','L2-06','L2-07','L2-08']], occupied:['L1-02','L1-04','L1-06','L1-07','L2-01','L2-03','L2-05','L2-07','L2-08'] },
+  'street':{ zones:['North','South'], rows:[['N01','N02','N03','N04','N05'],['N06','N07','N08','N09','N10'],['S01','S02','S03','S04','S05'],['S06','S07','S08','S09','S10']], occupied:['N03','N07','S01','S04','S08'] },
+  'metro':{ zones:['P1','P2'], rows:[['P1A','P1B','P1C','P1D'],['P1E','P1F','P1G','P1H'],['P2A','P2B','P2C','P2D'],['P2E','P2F','P2G','P2H']], occupied:['P1A','P1C','P1E','P1F','P1H','P2A','P2B','P2D','P2F','P2G','P2H','P2H'] },
+};
+
+let nearbyMap = null, violationMap = null, userMarker = null, activeViolation = null;
+
+// ════════════════════════════════════════════
+// NAVIGATION
+// ════════════════════════════════════════════
+function goPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  window.scrollTo(0,0);
+}
+
+function showTab(tab) {
+  ['tab-home','tab-nearby','tab-violations'].forEach(t => {
+    document.getElementById(t).style.display = t===tab ? 'block' : 'none';
+    document.getElementById(t+'-btn').classList.toggle('active', t===tab);
+  });
+  if (tab==='tab-nearby' && !nearbyMap) initNearbyMap();
+  if (tab==='tab-violations' && !violationMap) initViolationMap();
+}
+
+function goLogin() {
+  const e = document.getElementById('login-email').value;
+  const p = document.getElementById('login-pass').value;
+  if (!e||!p) return alert('Enter credentials');
+  showLoading('Signing you in…');
+  setTimeout(() => { hideLoading(); renderHome(); goPage('home'); requestLocation(); }, 1000);
+}
+
+// ════════════════════════════════════════════
+// GPS / LOCATION
+// ════════════════════════════════════════════
+function requestLocation() {
+  const pill = document.getElementById('gps-pill');
+  const banner = document.getElementById('gps-banner');
+  pill.className = 'loc-pill loading'; pill.textContent = '⏳ Locating…';
+  if (banner) { banner.className='gps-banner loading'; banner.querySelector('h4').textContent='Detecting location…'; }
+  if (!navigator.geolocation) { onLocationError(); return; }
+  navigator.geolocation.getCurrentPosition(onLocationSuccess, onLocationError, {timeout:8000, enableHighAccuracy:true});
+}
+
+function onLocationSuccess(pos) {
+  state.userLat = pos.coords.latitude;
+  state.userLng = pos.coords.longitude;
+  const pill = document.getElementById('gps-pill');
+  pill.className = 'loc-pill'; pill.textContent = '📍 GPS Active';
+
+  const banner = document.getElementById('gps-banner');
+  if (banner) {
+    banner.className = 'gps-banner';
+    banner.querySelector('h4').textContent = 'Location Found';
+    banner.querySelector('h4').style.color = 'var(--green)';
+    banner.querySelector('p').textContent = `Lat: ${state.userLat.toFixed(4)}, Lng: ${state.userLng.toFixed(4)}`;
+    banner.querySelector('.gps-action').textContent = 'Refresh';
+  }
+  renderNearbyLocations();
+  if (nearbyMap) updateMapUserPos();
+}
+
+function onLocationError() {
+  // Fallback: use Mumbai coordinates for demo
+  state.userLat = 19.0760; state.userLng = 72.8777;
+  const pill = document.getElementById('gps-pill');
+  pill.className = 'loc-pill'; pill.textContent = '📍 Demo Location';
+  const banner = document.getElementById('gps-banner');
+  if (banner) {
+    banner.className='gps-banner';
+    banner.querySelector('h4').textContent='Using Demo Location';
+    banner.querySelector('p').textContent='GPS unavailable – showing Mumbai area data';
+  }
+  renderNearbyLocations();
+  if (nearbyMap) updateMapUserPos();
+}
+
+function getDistance(lat1, lng1, lat2, lng2) {
+  const R=6371; const dLat=(lat2-lat1)*Math.PI/180; const dLng=(lng2-lng1)*Math.PI/180;
+  const a=Math.sin(dLat/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
+  return (R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a))*1000).toFixed(0);
+}
+
+// ════════════════════════════════════════════
+// HOME
+// ════════════════════════════════════════════
+function renderHome() {
+  const g = document.getElementById('location-grid');
+  g.innerHTML = LOCATIONS.map(l => locationCardHTML(l, false)).join('');
+}
+
+function filterLocations() {
+  const q = document.getElementById('search-input').value.toLowerCase();
+  const list = q ? LOCATIONS.filter(l => l.name.toLowerCase().includes(q)||l.addr.toLowerCase().includes(q)) : LOCATIONS;
+  document.getElementById('location-grid').innerHTML = list.length
+    ? list.map(l => locationCardHTML(l, false)).join('')
+    : `<p style="font-family:var(--font-mono);font-size:13px;color:var(--text-muted);padding:40px 0">No results for "${q}"</p>`;
+}
+
+function renderNearbyLocations() {
+  if (!state.userLat) return;
+  const sorted = LOCATIONS.map(l => ({...l, dist: getDistance(state.userLat, state.userLng, l.lat, l.lng)})).sort((a,b)=>a.dist-b.dist);
+  document.getElementById('nearby-grid').innerHTML = sorted.map(l => locationCardHTML(l, true)).join('');
+}
+
+function locationCardHTML(loc, showDist) {
+  const dist = state.userLat ? getDistance(state.userLat, state.userLng, loc.lat, loc.lng) : null;
+  const distText = dist ? (dist>1000 ? (dist/1000).toFixed(1)+' km away' : dist+' m away') : '';
+  return `<div class="location-card" onclick="openSlots('${loc.id}')">
+    <div class="loc-header">
+      <div class="loc-icon">${loc.icon}</div>
+      <div class="loc-badges">
+        <div class="loc-badge ${loc.badge}">${loc.badge==='open'?'● Open':'● Busy'}</div>
+        ${showDist && dist ? `<div class="loc-badge nearby">📍 Nearest</div>` : ''}
+      </div>
+    </div>
+    <div class="loc-name">${loc.name}</div>
+    <div class="loc-addr">📍 ${loc.addr}</div>
+    ${distText ? `<div class="loc-dist">🛰️ ${distText}</div>` : '<div style="margin-bottom:4px"></div>'}
+    <div class="loc-stats">
+      <div class="loc-stat"><div class="loc-stat-val green">${loc.avail}</div><div class="loc-stat-label">Available</div></div>
+      <div class="loc-stat"><div class="loc-stat-val red">${loc.total-loc.avail}</div><div class="loc-stat-label">Occupied</div></div>
+      <div class="loc-stat"><div class="loc-stat-val">${loc.total}</div><div class="loc-stat-label">Total</div></div>
+    </div>
+    <div class="loc-footer">
+      <div class="loc-price">Rate: <strong>₹${loc.rate}/hr</strong></div>
+      <button class="btn-view">View Slots →</button>
+    </div>
+  </div>`;
+}
+
+// ════════════════════════════════════════════
+// NEARBY MAP (Leaflet)
+// ════════════════════════════════════════════
+function initNearbyMap() {
+  const centerLat = state.userLat || 19.0760;
+  const centerLng = state.userLng || 72.8777;
+  nearbyMap = L.map('nearby-map', {zoomControl:true, attributionControl:false}).setView([centerLat, centerLng], 14);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19}).addTo(nearbyMap);
+
+  // Add parking location markers
+  LOCATIONS.forEach(loc => {
+    const avail = loc.avail > 0;
+    const color = avail ? '#00e5a0' : '#ff4d6d';
+    const icon = L.divIcon({
+      className:'custom-marker',
+      html:`<div style="background:${color};color:#000;padding:6px 10px;border-radius:8px;font-family:monospace;font-size:12px;font-weight:700;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,0.4);border:2px solid rgba(255,255,255,0.2);">${loc.icon} ${loc.avail} free</div>`,
+      iconAnchor:[40,16]
+    });
+    L.marker([loc.lat, loc.lng], {icon}).addTo(nearbyMap)
+      .bindPopup(`<b>${loc.name}</b><br>${loc.avail} slots available<br>₹${loc.rate}/hr`);
+  });
+
+  if (state.userLat) updateMapUserPos();
+}
+
+function updateMapUserPos() {
+  if (!nearbyMap) return;
+  if (userMarker) nearbyMap.removeLayer(userMarker);
+  const icon = L.divIcon({
+    className:'custom-marker',
+    html:`<div style="width:16px;height:16px;background:#4da6ff;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 6px rgba(77,166,255,0.25);"></div>`,
+    iconAnchor:[8,8]
+  });
+  userMarker = L.marker([state.userLat, state.userLng], {icon}).addTo(nearbyMap).bindPopup('📍 You are here');
+  nearbyMap.setView([state.userLat, state.userLng], 14);
+}
+
+function recenterMap() {
+  if (nearbyMap && state.userLat) nearbyMap.setView([state.userLat, state.userLng], 14);
+}
+
+// ════════════════════════════════════════════
+// VIOLATION MAP
+// ════════════════════════════════════════════
+let violMarkers = [];
+function initViolationMap() {
+  const centerLat = state.userLat || 19.0760;
+  const centerLng = state.userLng || 72.8777;
+  violationMap = L.map('violation-map', {zoomControl:true, attributionControl:false}).setView([centerLat, centerLng], 14);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19}).addTo(violationMap);
+  renderViolationMarkers(VIOLATIONS);
+  renderViolationList(VIOLATIONS);
+}
+
+function renderViolationMarkers(list) {
+  violMarkers.forEach(m => violationMap.removeLayer(m));
+  violMarkers = [];
+  list.forEach(v => {
+    const colors = {high:'#ff4d6d', medium:'#ffb347', low:'#00e5a0'};
+    const emojis = {high:'🔴', medium:'🟡', low:'🟢'};
+    const c = colors[v.severity];
+    const icon = L.divIcon({
+      className:'custom-marker',
+      html:`<div style="background:rgba(10,12,15,0.9);border:2px solid ${c};padding:5px 10px;border-radius:8px;font-size:12px;font-family:monospace;color:${c};box-shadow:0 4px 12px rgba(0,0,0,0.5);white-space:nowrap;cursor:pointer;">${emojis[v.severity]} ${v.id}</div>`,
+      iconAnchor:[30,14]
+    });
+    const marker = L.marker([v.lat, v.lng], {icon}).addTo(violationMap)
+      .bindPopup(`<b>${v.type}</b><br>${v.loc}<br>Vehicle: ${v.vehicle}<br><span style="color:${c}">${v.severity.toUpperCase()} severity</span>`)
+      .on('click', () => highlightViolation(v.id));
+    violMarkers.push(marker);
+  });
+}
+
+function renderViolationList(list) {
+  document.getElementById('violation-list').innerHTML = list.map(v => `
+    <div class="violation-item" id="vitem-${v.id}" onclick="highlightViolation('${v.id}')">
+      <div class="viol-header"><span class="viol-id">${v.id}</span><span class="viol-time">${v.time}</span></div>
+      <div class="viol-type">${v.type}</div>
+      <div class="viol-loc">📍 ${v.loc} · 🚗 ${v.vehicle}</div>
+      <span class="viol-severity sev-${v.severity}">${v.severity.toUpperCase()}</span>
+    </div>`).join('');
+  document.getElementById('viol-count-high').textContent = VIOLATIONS.filter(v=>v.severity==='high').length;
+  document.getElementById('viol-count-medium').textContent = VIOLATIONS.filter(v=>v.severity==='medium').length;
+  document.getElementById('viol-count-low').textContent = VIOLATIONS.filter(v=>v.severity==='low').length;
+  document.getElementById('viol-count-total').textContent = VIOLATIONS.length;
+}
+
+function highlightViolation(id) {
+  document.querySelectorAll('.violation-item').forEach(el => el.classList.remove('selected'));
+  const el = document.getElementById('vitem-'+id);
+  if (el) { el.classList.add('selected'); el.scrollIntoView({behavior:'smooth',block:'nearest'}); }
+  const v = VIOLATIONS.find(x => x.id===id);
+  if (v && violationMap) violationMap.setView([v.lat, v.lng], 16);
+}
+
+function filterViolations(sev, btn) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const list = sev==='all' ? VIOLATIONS : VIOLATIONS.filter(v=>v.severity===sev);
+  renderViolationMarkers(list);
+  renderViolationList(list);
+}
+
+// ════════════════════════════════════════════
+// SLOTS
+// ════════════════════════════════════════════
+function openSlots(locId) {
+  state.location = LOCATIONS.find(l=>l.id===locId); state.slot=null;
+  renderSlots(locId); goPage('slots');
+}
+
+function renderSlots(locId) {
+  const loc = state.location, data = SLOT_DATA[locId];
+  document.getElementById('slots-title').textContent = loc.name;
+  document.getElementById('slots-subtitle').textContent = '// Select your slot · ₹'+loc.rate+'/hr';
+  let html='', zIdx=0;
+  data.rows.forEach((row,ri) => {
+    if(ri%2===0){if(ri>0)html+='</div></div>';html+=`<div class="slot-zone"><div class="zone-label">${data.zones[zIdx++]}</div><div class="slot-grid">`;}
+    row.forEach(slot=>{const occ=data.occupied.includes(slot);html+=`<div class="slot-box ${occ?'occupied':'available'}" id="slot-${slot}" onclick="${occ?'':'selectSlot(\''+slot+'\')'};"><div class="slot-icon">${occ?'🔴':'🟢'}</div><div class="slot-num">${slot}</div></div>`;});
+  });
+  html+='</div></div>';
+  document.getElementById('slots-container').innerHTML=html;
+  document.getElementById('slot-selected-info').innerHTML='No slot selected';
+  document.getElementById('btn-book-slot').disabled=true;
+}
+
+function selectSlot(id) {
+  if(state.slot){const p=document.getElementById('slot-'+state.slot);if(p){p.classList.remove('selected');p.classList.add('available');p.querySelector('.slot-icon').textContent='🟢';}}
+  state.slot=id;
+  const el=document.getElementById('slot-'+id);
+  el.classList.remove('available');el.classList.add('selected');el.querySelector('.slot-icon').textContent='🔵';
+  document.getElementById('slot-selected-info').innerHTML='Selected: <span>'+id+'</span> at '+state.location.name;
+  document.getElementById('btn-book-slot').disabled=false;
+}
+
+// ════════════════════════════════════════════
+// BOOKING
+// ════════════════════════════════════════════
+function goBooking() {
+  document.getElementById('booking-slot-badge').textContent=state.slot;
+  document.getElementById('booking-location-name').textContent=state.location.name;
+  document.getElementById('booking-location-addr').textContent=state.location.addr;
+  const today=new Date().toISOString().split('T')[0];
+  document.getElementById('booking-date').value=today; document.getElementById('booking-date').min=today;
+  state.date=today; state.hours=1;
+  document.querySelectorAll('.time-opt').forEach((el,i)=>el.classList.toggle('active',i===0));
+  document.getElementById('custom-time-input').classList.remove('show');
+  updateSummary(); goPage('booking');
+}
+
+function selectTime(val,el) {
+  document.querySelectorAll('.time-opt').forEach(e=>e.classList.remove('active')); el.classList.add('active');
+  const c=document.getElementById('custom-time-input');
+  if(val==='custom'){c.classList.add('show');return;}
+  c.classList.remove('show'); state.hours=val; updateSummary();
+}
+function updateCustomTime(v){const h=parseInt(v);if(h>0&&h<=24){state.hours=h;updateSummary();}}
+function updateSummary(){
+  state.date=document.getElementById('booking-date').value;
+  const rate=state.location.rate; state.total=rate*state.hours;
+  document.getElementById('sum-slot').textContent=state.slot;
+  document.getElementById('sum-loc').textContent=state.location.name;
+  document.getElementById('sum-date').textContent=state.date||'–';
+  document.getElementById('sum-dur').textContent=state.hours+(state.hours===1?' Hour':' Hours');
+  document.getElementById('sum-rate').textContent='₹'+rate+'/hr';
+  document.getElementById('sum-total').textContent='₹'+state.total;
+}
+
+function goPayment() {
+  document.getElementById('pay-sum-slot').textContent=state.slot;
+  document.getElementById('pay-sum-loc').textContent=state.location.name;
+  document.getElementById('pay-sum-dur').textContent=state.hours+(state.hours===1?' Hour':' Hours');
+  document.getElementById('pay-sum-date').textContent=state.date||'–';
+  document.getElementById('pay-sum-total').textContent='₹'+state.total;
+  document.getElementById('pay-amount').textContent='₹'+state.total;
+  goPage('payment');
+}
+
+// ════════════════════════════════════════════
+// PAYMENT
+// ════════════════════════════════════════════
+function selectPayMethod(m,el){
+  state.payMethod=m;
+  document.querySelectorAll('.pay-method').forEach(e=>e.classList.remove('active')); el.classList.add('active');
+  document.getElementById('upi-wrap').classList.toggle('show',m==='upi'||m==='wallet');
+  document.getElementById('card-form').classList.toggle('show',m==='card');
+}
+function processPayment(){showLoading('Processing payment…');setTimeout(()=>{hideLoading();showConfirmation();},2200);}
+
+// ════════════════════════════════════════════
+// CONFIRMATION
+// ════════════════════════════════════════════
+function showConfirmation(){
+  const id='PS-'+Math.random().toString(36).substr(2,8).toUpperCase();
+  document.getElementById('conf-id').textContent=id;
+  document.getElementById('conf-slot').textContent=state.slot;
+  document.getElementById('conf-loc').textContent=state.location.name;
+  document.getElementById('conf-date').textContent=state.date||new Date().toISOString().split('T')[0];
+  document.getElementById('conf-dur').textContent=state.hours+(state.hours===1?' Hour':' Hours');
+  document.getElementById('conf-paid').textContent='₹'+state.total+' via '+state.payMethod.toUpperCase();
+  generateQR(id); goPage('confirm');
+}
+function generateQR(id){
+  const q=document.getElementById('qr-code'),s=9;
+  const seed=id.split('').reduce((a,c)=>a+c.charCodeAt(0),0);
+  let cells='';
+  for(let i=0;i<s*s;i++){const r=Math.floor(i/s),c=i%s;const isC=(r<3&&c<3)||(r<3&&c>s-4)||(r>s-4&&c<3);const f=isC||((seed*i+r*c)%3===0);cells+=`<div style="background:${f?'#e8edf3':'transparent'};border-radius:1px;"></div>`;}
+  q.innerHTML=`<div style="display:grid;grid-template-columns:repeat(${s},1fr);gap:2px;padding:10px;width:100%;height:100%">${cells}</div>`;
+}
+function newBooking(){state.location=null;state.slot=null;state.hours=1;state.date='';state.total=0;goPage('home');}
+
+// ════════════════════════════════════════════
+// REPORT MODAL
+// ════════════════════════════════════════════
+function showReportModal(){document.getElementById('report-modal').classList.add('show');}
+function closeModal(){document.getElementById('report-modal').classList.remove('show');}
+function submitReport(){
+  closeModal(); showLoading('Submitting report…');
+  setTimeout(()=>{hideLoading();alert('✅ Report submitted! Our patrol team has been notified.');},1500);
+}
+
+// ════════════════════════════════════════════
+// UTILS
+// ════════════════════════════════════════════
+function showLoading(m){document.getElementById('loading-text').textContent=m||'Loading…';document.getElementById('loading-overlay').classList.add('show');}
+function hideLoading(){document.getElementById('loading-overlay').classList.remove('show');}
+
+renderHome();
+</script>
+</body>
+</html>
